@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+{% block title %}Analyze{% endblock %}
+{% block page_title %}Traffic Analysis{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h3>Manual Traffic Analysis</h3>
+  <p>Submit network traffic features for ML-based classification</p>
+</div>
+
+{% if result %}
+<div class="result-box {{ 'attack' if result.is_attack else 'normal' }}">
+  <div class="r-icon">{{ '⚠️' if result.is_attack else '✅' }}</div>
+  <div class="r-type" style="color:{{ 'var(--danger)' if result.is_attack else 'var(--success)' }}">
+    {{ result.label }}
+  </div>
+  <div class="r-conf">Confidence: <strong>{{ result.confidence }}%</strong> · Severity: <strong>{{ result.severity }}</strong> · Model: <strong>{{ result.model.replace('_',' ').title() }}</strong></div>
+</div>
+{% endif %}
+
+<div class="chart-grid">
+  <div class="card">
+    <div class="card-header">
+      <h4>🔍 Feature Input</h4>
+    </div>
+    <div class="card-body">
+      <form method="POST">
+        <div class="form-group">
+          <label>ML Model</label>
+          <select name="model">
+            <option value="random_forest">Random Forest</option>
+            <option value="decision_tree">Decision Tree</option>
+            <option value="knn">K-Nearest Neighbours</option>
+            <option value="naive_bayes">Naive Bayes</option>
+          </select>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Duration (seconds)</label>
+            <input type="number" name="duration" value="0" min="0" step="0.001" />
+          </div>
+          <div class="form-group">
+            <label>Protocol Type</label>
+            <select name="protocol">
+              <option value="0">TCP</option>
+              <option value="1">UDP</option>
+              <option value="2">ICMP</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Service</label>
+            <select name="service">
+              <option value="0">HTTP</option>
+              <option value="1">FTP</option>
+              <option value="2">SMTP</option>
+              <option value="3">SSH</option>
+              <option value="4">DNS</option>
+              <option value="5">Telnet</option>
+              <option value="6">HTTPS</option>
+              <option value="7">POP3</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Flag</label>
+            <select name="flag">
+              <option value="0">SF (Normal)</option>
+              <option value="1">S0</option>
+              <option value="2">REJ</option>
+              <option value="3">RSTO</option>
+              <option value="4">SH</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Source Bytes</label>
+            <input type="number" name="src_bytes" value="1000" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Destination Bytes</label>
+            <input type="number" name="dst_bytes" value="500" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Land (same src/dst)</label>
+            <select name="land">
+              <option value="0">No</option>
+              <option value="1">Yes</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Wrong Fragment Count</label>
+            <input type="number" name="wrong_fragment" value="0" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Urgent Packets</label>
+            <input type="number" name="urgent" value="0" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Hot Indicators</label>
+            <input type="number" name="hot" value="0" min="0" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:10px">
+          🔍 Analyse Traffic
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h4>📊 Model Comparison</h4>
+    </div>
+    <div class="card-body">
+      {% if metrics %}
+        {% for name, m in metrics.items() %}
+        <div style="margin-bottom:20px;padding:12px;background:var(--bg-input);border-radius:8px;border:1px solid var(--border)">
+          <div style="font-size:13px;font-weight:600;margin-bottom:8px">
+            {{ name.replace('_',' ').title() }}
+          </div>
+          {% for label, val in [('Accuracy', m.accuracy), ('Precision', m.precision), ('Recall', m.recall), ('F1-Score', m.f1)] %}
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+            <span style="font-size:11px;color:var(--text-muted)">{{ label }}</span>
+            <span style="font-size:11px;color:var(--accent-2)">{{ val }}%</span>
+          </div>
+          <div class="progress" style="margin-bottom:6px">
+            <div class="progress-bar pb-blue" style="width:{{ val }}%"></div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      {% else %}
+        <div style="text-align:center;padding:40px;color:var(--text-muted)">
+          <div style="font-size:32px;margin-bottom:8px">🤖</div>
+          <p>Models not yet trained.</p>
+          <button class="btn btn-primary" style="margin-top:12px" onclick="trainModels(this)">
+            Train Now
+          </button>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Attack type legend -->
+<div class="card">
+  <div class="card-header"><h4>📖 Attack Type Reference</h4></div>
+  <div class="card-body">
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px">
+      {% for name, color, desc in [
+        ('Normal','badge-normal','Legitimate network traffic with no malicious activity'),
+        ('DoS','badge-dos','Denial of Service — overwhelms resources to cause unavailability'),
+        ('Probe','badge-probe','Reconnaissance attacks scanning ports and services'),
+        ('R2L','badge-r2l','Remote to Local — unauthorised access from remote machines'),
+        ('U2R','badge-u2r','User to Root — privilege escalation to gain root access')
+      ] %}
+      <div style="padding:14px;background:var(--bg-input);border-radius:8px;border:1px solid var(--border)">
+        <span class="badge {{ color }}" style="margin-bottom:8px;display:inline-block">{{ name }}</span>
+        <p style="font-size:11px;color:var(--text-muted)">{{ desc }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+{% block title %}Settings{% endblock %}
+{% block page_title %}System Settings{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h3>System Configuration</h3>
+  <p>Manage detection thresholds, models, and system parameters</p>
+</div>
+
+<form method="POST">
+<div class="settings-grid">
+  <!-- Detection settings -->
+  <div class="card">
+    <div class="card-header"><h4>🎛️ Detection Parameters</h4></div>
+    <div class="card-body">
+      <div class="section-label">Model & Threshold</div>
+
+      <div class="form-group">
+        <label>Active ML Model</label>
+        <select name="active_model">
+          {% for m in ['random_forest','decision_tree','knn','naive_bayes'] %}
+          <option value="{{ m }}" {{ 'selected' if settings.get('active_model') == m }}>
+            {{ m.replace('_',' ').title() }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Alert Confidence Threshold (%)</label>
+        <input type="number" name="alert_threshold"
+               value="{{ settings.get('alert_threshold', 75) }}" min="50" max="99" />
+      </div>
+      <div class="form-group">
+        <label>Monitor Interval (seconds)</label>
+        <input type="number" name="monitor_interval"
+               value="{{ settings.get('monitor_interval', 5) }}" min="1" max="60" />
+      </div>
+      <div class="form-group">
+        <label>Log Retention Period (days)</label>
+        <input type="number" name="retention_days"
+               value="{{ settings.get('retention_days', 30) }}" min="1" max="365" />
+      </div>
+      <div class="form-group">
+        <label>Email Alerts</label>
+        <select name="email_alerts">
+          <option value="true"  {{ 'selected' if settings.get('email_alerts') == 'true' }}>Enabled</option>
+          <option value="false" {{ 'selected' if settings.get('email_alerts') == 'false' }}>Disabled</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Users -->
+  <div class="card">
+    <div class="card-header">
+      <h4>👥 System Users</h4>
+      <a href="{{ url_for('register') }}" class="btn btn-outline btn-sm">+ Add User</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Username</th><th>Email</th><th>Role</th><th>Last Login</th></tr>
+        </thead>
+        <tbody>
+          {% for user in users %}
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:8px">
+                <div class="avatar" style="width:26px;height:26px;font-size:11px">
+                  {{ user.username[0].upper() }}
+                </div>
+                {{ user.username }}
+                {% if user.id == current_user.id %}
+                  <span class="badge badge-normal" style="font-size:9px">You</span>
+                {% endif %}
+              </div>
+            </td>
+            <td style="color:var(--text-muted);font-size:12px">{{ user.email }}</td>
+            <td><span class="badge badge-{{ 'dos' if user.role == 'admin' else 'normal' }}">{{ user.role.title() }}</span></td>
+            <td style="color:var(--text-muted);font-size:12px">
+              {{ user.last_login.strftime('%d %b %H:%M') if user.last_login else 'Never' }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- About -->
+<div class="card" style="margin-top:4px">
+  <div class="card-header"><h4>ℹ️ System Information</h4></div>
+  <div class="card-body">
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;text-align:center">
+      {% for label, val in [
+        ('System', 'NIDS v1.0'),
+        ('Framework', 'Flask 3.0'),
+        ('Database', 'SQLite'),
+        ('ML Library', 'scikit-learn 1.5')
+      ] %}
+      <div style="padding:12px;background:var(--bg-input);border-radius:8px">
+        <div style="font-size:12px;color:var(--text-muted)">{{ label }}</div>
+        <div style="font-weight:600;margin-top:4px">{{ val }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div style="margin-top:16px;display:flex;gap:10px">
+  <button type="submit" class="btn btn-primary">💾 Save Settings</button>
+  <button type="reset" class="btn btn-outline">↺ Reset</button>
+  <button type="button" class="btn btn-outline" onclick="trainModels(this)">🤖 Retrain Models</button>
+</div>
+</form>
+{% endblock %}

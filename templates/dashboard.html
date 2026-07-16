@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Security Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h3>Overview</h3>
+  <p>Real-time network intrusion detection and threat analysis</p>
+</div>
+
+<!-- Stats -->
+<div class="stats-grid">
+  <div class="stat-card accent">
+    <div class="label">Total Traffic Analysed</div>
+    <div class="value">{{ total_traffic }}</div>
+    <div class="sub">All time packets logged</div>
+    <span class="icon">📡</span>
+  </div>
+  <div class="stat-card danger">
+    <div class="label">Attacks Detected</div>
+    <div class="value">{{ total_attacks }}</div>
+    <div class="sub">{{ ((total_attacks / total_traffic * 100) | round(1)) if total_traffic else 0 }}% of total traffic</div>
+    <span class="icon">⚠️</span>
+  </div>
+  <div class="stat-card warning">
+    <div class="label">Open Alerts</div>
+    <div class="value">{{ open_alerts }}</div>
+    <div class="sub">Awaiting investigation</div>
+    <span class="icon">🚨</span>
+  </div>
+  <div class="stat-card" style="border-color:rgba(255,107,107,.3)">
+    <div class="label">Critical Alerts</div>
+    <div class="value" style="color:var(--critical)">{{ critical_alerts }}</div>
+    <div class="sub">Immediate action required</div>
+    <span class="icon">🔴</span>
+  </div>
+</div>
+
+<!-- Charts row -->
+<div class="chart-grid">
+  <div class="card">
+    <div class="card-header">
+      <h4>📈 Traffic Analysis — Last 24 Hours</h4>
+    </div>
+    <div class="card-body">
+      <div class="chart-box">
+        <canvas id="trafficChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <h4>🎯 Attack Distribution</h4>
+    </div>
+    <div class="card-body">
+      <div class="chart-box">
+        <canvas id="attackChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Model performance + Recent alerts -->
+<div class="chart-grid">
+  <div class="card">
+    <div class="card-header">
+      <h4>🚨 Recent Alerts</h4>
+      <a href="{{ url_for('alerts') }}" class="btn btn-outline btn-sm">View All</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th><th>Source IP</th><th>Type</th><th>Severity</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for alert in recent_alerts %}
+          <tr>
+            <td style="color:var(--text-muted)">{{ alert.timestamp.strftime('%H:%M:%S') }}</td>
+            <td>{{ alert.src_ip }}</td>
+            <td><span class="badge badge-{{ alert.attack_type.lower() }}">{{ alert.attack_type }}</span></td>
+            <td><span class="badge badge-{{ alert.severity.lower() }}">{{ alert.severity }}</span></td>
+            <td><span class="badge badge-{{ alert.status }}">{{ alert.status.title() }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px">No alerts yet</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h4>🤖 ML Model Performance</h4>
+      <button class="btn btn-primary btn-sm" onclick="trainModels(this)">Retrain</button>
+    </div>
+    <div class="card-body">
+      {% if metrics %}
+        {% for m in metrics %}
+        <div style="margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+            <span style="font-size:12px;font-weight:600">{{ m.model_name.replace('_',' ').title() }}</span>
+            <span style="font-size:12px;color:var(--accent-2)">{{ m.accuracy }}%</span>
+          </div>
+          <div class="progress">
+            <div class="progress-bar pb-blue" style="width:{{ m.accuracy }}%"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:4px">
+            <span style="font-size:10px;color:var(--text-muted)">P: {{ m.precision }}%</span>
+            <span style="font-size:10px;color:var(--text-muted)">R: {{ m.recall }}%</span>
+            <span style="font-size:10px;color:var(--text-muted)">F1: {{ m.f1_score }}%</span>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p style="color:var(--text-muted);font-size:13px">No metrics yet. Click Retrain to train models.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const hourly = {{ hourly | tojson }};
+const attackDist = {{ attack_dist | tojson }};
+
+makeBar('trafficChart',
+  hourly.map(h => h.hour),
+  [
+    { label: 'Normal Traffic', data: hourly.map(h => h.normal),
+      backgroundColor: 'rgba(63,185,80,.6)', borderColor: '#3fb950', borderWidth: 1 },
+    { label: 'Attacks',        data: hourly.map(h => h.attacks),
+      backgroundColor: 'rgba(248,81,73,.6)', borderColor: '#f85149', borderWidth: 1 },
+  ]
+);
+
+makeDonut('attackChart',
+  Object.keys(attackDist),
+  Object.values(attackDist),
+  ['#3fb950','#f85149','#d29922','#ff8c00','#ff6b6b']
+);
+</script>
+{% endblock %}

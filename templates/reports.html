@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block title %}Reports{% endblock %}
+{% block page_title %}Security Reports{% endblock %}
+
+{% block content %}
+<div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start">
+  <div>
+    <h3>Threat Intelligence Reports</h3>
+    <p>Statistical analysis and insights from captured network traffic</p>
+  </div>
+  <div style="display:flex;gap:8px">
+    {% for p in ['1','7','14','30'] %}
+    <a href="?period={{ p }}"
+       class="btn {{ 'btn-primary' if period == p else 'btn-outline' }} btn-sm">
+      Last {{ p }}d
+    </a>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Summary row -->
+<div class="report-row" style="margin-bottom:20px">
+  <div class="mini-stat">
+    <div class="v">{{ total }}</div>
+    <div class="l">Total Connections</div>
+  </div>
+  <div class="mini-stat">
+    <div class="v" style="color:var(--danger)">{{ attacks }}</div>
+    <div class="l">Attacks Detected</div>
+  </div>
+  <div class="mini-stat">
+    <div class="v" style="color:var(--success)">{{ total - attacks }}</div>
+    <div class="l">Normal Traffic</div>
+  </div>
+</div>
+
+<div class="chart-grid">
+  <!-- Attack breakdown -->
+  <div class="card">
+    <div class="card-header"><h4>🎯 Attack Type Breakdown</h4></div>
+    <div class="card-body">
+      {% for atype, count in by_type.items() %}
+      <div style="margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+          <span class="badge badge-{{ atype.lower() }}">{{ atype }}</span>
+          <span style="font-size:12px;color:var(--text-muted)">{{ count }} &nbsp; ({{ ((count/total*100)|round(1)) if total else 0 }}%)</span>
+        </div>
+        <div class="progress">
+          <div class="progress-bar {% if atype == 'Normal' %}pb-green{% elif atype == 'DoS' %}pb-red{% else %}pb-yellow{% endif %}"
+               style="width:{{ ((count/total*100)|round(1)) if total else 0 }}%"></div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Top attackers -->
+  <div class="card">
+    <div class="card-header"><h4>🔥 Top Threat Sources</h4></div>
+    <div class="card-body">
+      {% if top_src %}
+        {% for ip, cnt in top_src %}
+        <div style="display:flex;justify-content:space-between;align-items:center;
+                    padding:10px;background:var(--bg-input);border-radius:6px;margin-bottom:8px">
+          <div>
+            <code style="color:var(--danger);font-size:13px">{{ ip }}</code>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:16px;font-weight:700">{{ cnt }}</div>
+            <div style="font-size:10px;color:var(--text-muted)">attacks</div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p style="color:var(--text-muted);font-size:13px">No attack data for this period.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Protocol chart -->
+<div class="card">
+  <div class="card-header"><h4>📡 Traffic by Protocol</h4></div>
+  <div class="card-body">
+    <div class="chart-box" style="height:220px">
+      <canvas id="protocolChart"></canvas>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+makeDonut('protocolChart',
+  {{ by_protocol.keys() | list | tojson }},
+  {{ by_protocol.values() | list | tojson }},
+  ['#1f6feb','#3fb950','#d29922']
+);
+</script>
+{% endblock %}

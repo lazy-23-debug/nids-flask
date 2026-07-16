@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+{% block title %}Alerts{% endblock %}
+{% block page_title %}Security Alerts{% endblock %}
+
+{% block content %}
+<div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start">
+  <div>
+    <h3>Alert Management</h3>
+    <p>Review and manage detected intrusion alerts</p>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="card" style="margin-bottom:16px">
+  <div class="card-body" style="padding:14px">
+    <div style="display:flex;gap:24px;flex-wrap:wrap">
+      <div>
+        <span style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:6px">STATUS</span>
+        <div style="display:flex;gap:6px">
+          {% for s in ['all','open','resolved'] %}
+          <a href="?status={{ s }}&severity={{ severity_filter }}"
+             class="filter-btn {{ 'active' if status_filter == s }}">{{ s.title() }}</a>
+          {% endfor %}
+        </div>
+      </div>
+      <div>
+        <span style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:6px">SEVERITY</span>
+        <div style="display:flex;gap:6px">
+          {% for sv in ['all','Critical','High','Medium','Low'] %}
+          <a href="?status={{ status_filter }}&severity={{ sv }}"
+             class="filter-btn {{ 'active' if severity_filter == sv }}">{{ sv }}</a>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h4>🚨 Alerts ({{ alerts | length }})</h4>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>Timestamp</th><th>Source IP</th><th>Destination IP</th>
+          <th>Attack Type</th><th>Severity</th><th>Confidence</th>
+          <th>Description</th><th>Status</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for alert in alerts %}
+        <tr id="alert-{{ alert.id }}">
+          <td style="color:var(--text-muted)">{{ alert.id }}</td>
+          <td style="color:var(--text-muted);white-space:nowrap">{{ alert.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td><code style="font-size:11px;color:var(--accent-2)">{{ alert.src_ip }}</code></td>
+          <td><code style="font-size:11px;color:var(--text-muted)">{{ alert.dst_ip }}</code></td>
+          <td><span class="badge badge-{{ alert.attack_type.lower() }}">{{ alert.attack_type }}</span></td>
+          <td><span class="badge badge-{{ alert.severity.lower() }}">{{ alert.severity }}</span></td>
+          <td>
+            <div class="progress" style="width:80px">
+              <div class="progress-bar {% if alert.confidence > 80 %}pb-red{% elif alert.confidence > 60 %}pb-yellow{% else %}pb-blue{% endif %}"
+                   style="width:{{ alert.confidence }}%"></div>
+            </div>
+            <span style="font-size:11px;color:var(--text-muted)">{{ alert.confidence }}%</span>
+          </td>
+          <td style="font-size:12px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
+              title="{{ alert.description }}">{{ alert.description }}</td>
+          <td><span class="badge badge-{{ alert.status }}">{{ alert.status.title() }}</span></td>
+          <td>
+            <div style="display:flex;gap:4px">
+              {% if alert.status == 'open' %}
+              <button class="btn btn-success btn-sm"
+                      onclick="resolveAlert({{ alert.id }}, this)">✓</button>
+              {% endif %}
+              <button class="btn btn-danger btn-sm"
+                      onclick="deleteAlert({{ alert.id }}, this)">✕</button>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="10" style="text-align:center;padding:40px;color:var(--text-muted)">
+            No alerts match the selected filters.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
